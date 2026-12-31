@@ -1,14 +1,6 @@
 name: Publish
   
 on:
-  push:
-    branches:
-    - main
-    paths:
-      - '*/Project/Sources/**/*.4dm'
-      - '*/Project/Sources/*/*.4DForm'
-      - '*/Project/Sources/*.4DCatalog'
-      - '*/Project/Resources/**'
   workflow_dispatch:
     inputs:
         mode:
@@ -19,6 +11,7 @@ on:
           - patch
           - minor 
           - major
+          default: patch
           required: true
 
 env: 
@@ -49,7 +42,7 @@ jobs:
 
       - name: set version
         id: version
-        uses: miyako/4D/.github/actions/package-set-version@v1
+        uses: miyako/4D/.github/actions/component-version@v1
         with:
           mode: ${{ steps.configure.outputs.mode }}
 
@@ -73,6 +66,10 @@ jobs:
         with: 
           project_path: ${{ steps.configure.outputs.project_path }}
 
+      - name: convert to new component layout
+        uses: miyako/4D/.github/actions/component-layout@v1
+        with:
+          product_path: ${{ steps.build.outputs.product_path }}
       - name: setup keychain 
         id: keychain
         uses: miyako/4D/.github/actions/deployment-setup-keychain@v1
