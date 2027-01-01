@@ -23,7 +23,7 @@ jobs:
     
       - name: set version
         id: set
-        uses: miyako/4D/.github/actions/package-set-version@v1
+        uses: miyako/4D/.github/actions/component-version@v1
         with:
           mode: ${{ inputs.mode }}
 

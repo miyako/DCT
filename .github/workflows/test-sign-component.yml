@@ -66,6 +66,11 @@ jobs:
         with: 
           project_path: ${{ steps.setup.outputs.project_path }}
 
+      - name: convert to new component layout
+        uses: miyako/4D/.github/actions/component-layout@v1
+        with:
+          product_path: ${{ steps.build.outputs.product_path }}
+
       - name: codesign
         id: codesign
         uses: miyako/4D/.github/actions/deployment-codesign-product@v1
