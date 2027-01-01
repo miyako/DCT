@@ -21,7 +21,7 @@ jobs:
 
   publish:
     permissions: write-all
-    runs-on: [self-hosted, macos, dct-mac]
+    runs-on: [macos-latest]
     steps:
 
       - name: configure
@@ -70,28 +70,13 @@ jobs:
         uses: miyako/4D/.github/actions/component-layout@v1
         with:
           product_path: ${{ steps.build.outputs.product_path }}
-      - name: Save keychain search list
-        run: security list-keychains -d user > "$RUNNER_TEMP/dct-keychains.txt"
       - name: setup keychain 
         id: keychain
-        env:
+        uses: miyako/4D/.github/actions/deployment-setup-keychain@v1
+        with:
           APPLE_DEVELOPER_ID_CERTIFICATE: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE }}
           APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-          CERTIFICATE_PATH="$RUNNER_TEMP/Developer ID Application.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/dct-temp.keychain-db"
-          echo "CERTIFICATE_PATH=$CERTIFICATE_PATH" >> "$GITHUB_OUTPUT"
-          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
-          echo -n "$APPLE_DEVELOPER_ID_CERTIFICATE" | base64 --decode -o "$CERTIFICATE_PATH"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -t 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERTIFICATE_PATH" -P "$APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD" -t cert -f pkcs12 -k "$KEYCHAIN_PATH" -T /usr/bin/codesign
-          security find-identity -v "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          python3 -c 'import shlex,subprocess,sys; saved,temporary=sys.argv[1:]; keychains=[shlex.split(line)[0] for line in open(saved,encoding="utf-8") if line.strip()]; subprocess.run(["security","list-keychains","-d","user","-s",temporary,*keychains],check=True)' "$RUNNER_TEMP/dct-keychains.txt" "$KEYCHAIN_PATH"
 
       - name: codesign
         id: codesign
@@ -121,17 +106,3 @@ jobs:
           release_name: ${{ steps.version.outputs.version }}  
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}    
-
-      - name: Restore keychain search list and remove temporary credentials
-        if: ${{ always() }}
-        run: |
-          set -euo pipefail
-          if [ -f "$RUNNER_TEMP/dct-keychains.txt" ]; then
-            python3 -c 'import shlex,subprocess,sys; keychains=[shlex.split(line)[0] for line in open(sys.argv[1],encoding="utf-8") if line.strip()]; subprocess.run(["security","list-keychains","-d","user","-s",*keychains],check=True)' "$RUNNER_TEMP/dct-keychains.txt"
-            rm -f "$RUNNER_TEMP/dct-keychains.txt"
-          fi
-          if [ -f "$RUNNER_TEMP/dct-temp.keychain-db" ]; then
-            security delete-keychain "$RUNNER_TEMP/dct-temp.keychain-db"
-          fi
-          rm -f "$RUNNER_TEMP/Developer ID Application.p12"
-          security list-keychains -d user | grep -F "$HOME/Library/Keychains/login.keychain-db"
